@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Social Caption Generator</title>
+  <style>
+    :root{--bg:#0f1724;--card:#0b1320;--muted:#94a3b8;--accent:#06b6d4;--glass: rgba(255,255,255,0.03)}
+    html,body{height:100%;margin:0;font-family:Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial}
+    body{background:linear-gradient(180deg,#071025 0%, #04101a 100%);color:#e6eef6;display:flex;align-items:center;justify-content:center;padding:28px}
+    .app{width:100%;max-width:980px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border:1px solid rgba(255,255,255,0.04);padding:22px;border-radius:12px;box-shadow:0 8px 30px rgba(2,6,23,0.7)}
+    h1{margin:0 0 6px;font-size:20px}
+    p.lead{margin:0 0 16px;color:var(--muted)}
+    .grid{display:grid;grid-template-columns:1fr 320px;gap:18px}
+    label{display:block;margin-bottom:6px;font-size:13px;color:var(--muted)}
+    input[type=text], select, textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;font-size:14px}
+    textarea{min-height:90px;resize:vertical}
+    .controls{display:flex;gap:8px;align-items:center;margin-top:10px}
+    button{background:linear-gradient(90deg,var(--accent),#7c3aed);border:none;color:#021026;padding:9px 12px;border-radius:10px;font-weight:600;cursor:pointer}
+    .muted-btn{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted);padding:8px 10px;border-radius:10px}
+    .results{margin-top:16px}
+    .caption{background:var(--glass);padding:12px;border-radius:10px;margin-bottom:10px;display:flex;gap:10px;align-items:flex-start}
+    .cap-text{flex:1;white-space:pre-wrap}
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+    .small{font-size:13px;color:var(--muted)}
+    .right{display:flex;flex-direction:column;gap:8px}
+    .inline{display:flex;gap:8px;align-items:center}
+    .footer{margin-top:14px;color:var(--muted);font-size:13px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr;}.right{order:2}}
+  </style>
+</head>
+<body>
+  <div class="app card" role="main">
+    <h1>Social Caption Generator</h1>
+    <p class="lead">Type a topic and generate 5 ready-to-use captions for social media. Choose platform & tone for better fit.</p>
+
+    <div class="grid">
+      <div>
+        <label for="topic">Topic</label>
+        <input id="topic" type="text" placeholder="Enter topic (e.g. sustainable fashion, morning routine, recipe)" value="" aria-label="Topic input">
+
+        <div style="display:flex;gap:10px;margin-top:12px">
+          <div style="flex:1">
+            <label for="platform">Platform</label>
+            <select id="platform" aria-label="Platform select">
+              <option>Instagram</option>
+              <option>Facebook</option>
+              <option>Twitter / X</option>
+              <option>TikTok</option>
+              <option>LinkedIn</option>
+            </select>
+          </div>
+          <div style="width:160px">
+            <label for="tone">Tone</label>
+            <select id="tone" aria-label="Tone select">
+              <option>Friendly</option>
+              <option>Professional</option>
+              <option>Funny</option>
+              <option>Inspirational</option>
+              <option>Casual</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="generate">Generate 5 Captions</button>
+          <button class="muted-btn" id="clear">Clear</button>
+          <div style="margin-left:auto" class="small">Examples: <em>home workout</em>, <em>plant-based dinner</em></div>
+        </div>
+
+        <div class="results" id="results" aria-live="polite"></div>
+
+        <div class="footer">Tip: click a caption to copy it. Use the "Copy all" button to copy everything at once.</div>
+      </div>
+
+      <div class="right">
+        <div class="card" style="padding:12px;background:transparent;border:none;box-shadow:none">
+          <label for="constraints">Optional: add extra words / hashtags (comma separated)</label>
+          <input id="constraints" type="text" placeholder="#sale,#tips,recipe" aria-label="Constraints input">
+
+          <label style="margin-top:10px">Advanced: max length (characters)</label>
+          <input id="maxlen" type="text" placeholder="e.g. 140 (leave empty for no limit)" aria-label="Max length">
+
+          <div style="display:flex;gap:8px;margin-top:10px">
+            <button id="copyAll" class="muted-btn">Copy all</button>
+            <button id="download" class="muted-btn">Download .txt</button>
+          </div>
+        </div>
+
+        <div style="background:var(--glass);padding:12px;border-radius:10px">
+          <div class="small" style="margin-bottom:8px">How it works</div>
+          <div class="small">This client-side tool combines templates, emojis and your topic to produce captions. It's fast and private — nothing is sent to a server.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const topicInput = document.getElementById('topic');
+    const platformSel = document.getElementById('platform');
+    const toneSel = document.getElementById('tone');
+    const constraintsInput = document.getElementById('constraints');
+    const maxlenInput = document.getElementById('maxlen');
+    const resultsDiv = document.getElementById('results');
+
+    const generateBtn = document.getElementById('generate');
+    const clearBtn = document.getElementById('clear');
+    const copyAllBtn = document.getElementById('copyAll');
+    const downloadBtn = document.getElementById('download');
+
+    const emojis = ['✨','🔥','💡','🌱','🎉','😍','📸','☕','🍽️','💬','🚀','💪','😄','🤩'];
+
+    const hashtagsByPlatform = {
+      'Instagram': ['#photooftheday','#instagood','#igers','#style','#lifestyle'],
+      'Facebook': ['#share','#family','#friends','#life'],
+      'Twitter / X': ['#now','#trending','#news'],
+      'TikTok': ['#fyp','#viral','#trend'],
+      'LinkedIn': ['#professional','#business','#career']
+    };
+
+    const templates = {
+      Friendly: [
+        "Love chatting about {{topic}} — anyone else tried this? {{emoji}}",
+        "Just shared my thoughts on {{topic}}. What do you think? {{emoji}}",
+        "If you’re into {{topic}}, this one’s for you. {{emoji}}",
+        "Can’t get enough of {{topic}} lately! {{emoji}}",
+        "Quick tip about {{topic}}: keep it simple and fun. {{emoji}}"
+      ],
+      Professional: [
+        "Insights on {{topic}}: key takeaways and next steps.",
+        "A concise look at {{topic}} and what it means for professionals.",
+        "Exploring best practices in {{topic}} — lessons learned and recommendations.",
+        "How {{topic}} impacts our industry and what to watch next.",
+        "Thoughtful perspectives on {{topic}} for informed decision-making."
+      ],
+      Funny: [
+        "Wanted: someone to explain {{topic}} to my plant. {{emoji}}",
+        "Me pretending to know everything about {{topic}}... {{emoji}}",
+        "If {{topic}} was a sandwich, it’d be extra saucy. {{emoji}}",
+        "That moment when {{topic}} surprises you — same energy. {{emoji}}",
+        "Warning: discussing {{topic}} may cause sudden excitement. {{emoji}}"
+      ],
+      Inspirational: [
+        "Small steps in {{topic}} lead to big changes. Start today. {{emoji}}",
+        "Dream, plan, act: how {{topic}} can transform your journey. {{emoji}}",
+        "Let {{topic}} be the spark that pushes you forward. {{emoji}}",
+        "A reminder: progress in {{topic}} matters more than perfection. {{emoji}}",
+        "Chase the version of you that loves {{topic}}. {{emoji}}"
+      ],
+      Casual: [
+        "Talking about {{topic}} like it’s my new hobby. {{emoji}}",
+        "Quick share: tried something new with {{topic}} — solid vibes. {{emoji}}",
+        "Keeping it chill with some {{topic}} content. Drop your recs. {{emoji}}",
+        "Here’s a little nugget on {{topic}} — enjoy. {{emoji}}",
+        "Low-key obsessed with {{topic}} right now. {{emoji}}"
+      ]
+    };
+
+    function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+
+    function generateCaptions(topic, platform, tone, constraints, maxlen){
+      topic = topic.trim();
+      if(!topic) return [];
+
+      const chosenTemplates = templates[tone] || templates['Friendly'];
+      const used = new Set();
+      const results = [];
+
+      const hashtagPool = hashtagsByPlatform[platform] || [];
+      const extraHashes = constraints
+        .split(',')
+        .map(s=>s.trim())
+        .filter(Boolean);
+
+      let attempts = 0;
+      while(results.length < 5 && attempts < 30){
+        attempts++;
+        let tpl = pick(chosenTemplates);
+        let emoji = pick(emojis);
+        let caption = tpl.replace(/{{topic}}/g, topic).replace(/{{emoji}}/g, emoji);
+
+        const shouldAddHash = Math.random() < 0.7;
+        if(shouldAddHash){
+          const h = pick(hashtagPool.concat(extraHashes));
+          if(h) caption += ' ' + (h.startsWith('#') ? h : '#'+h.replace(/\s+/g,'').toLowerCase());
+        }
+
+        if(maxlen){
+          const ml = parseInt(maxlen);
+          if(!isNaN(ml) && caption.length > ml){
+            caption = caption.slice(0, ml - 3).trim();
+            if(!caption.endsWith('...')) caption += '...';
+          }
+        }
+
+        const key = caption.toLowerCase();
+        if(!used.has(key)){
+          used.add(key);
+          results.push(caption);
+        }
+      }
+
+      let idx = 0;
+      const fillers = [
+        `Thoughts on ${topic}? ${pick(emojis)}`,
+        `My quick take on ${topic}: ${pick(['love it','worth a try','mixed feelings','a game-changer'])} ${pick(emojis)}`,
+        `Here’s a little ${topic} inspo for your feed. ${pick(emojis)}`
+      ];
+      while(results.length < 5 && idx < fillers.length){ results.push(fillers[idx++]); }
+
+      return results.slice(0,5);
+    }
+
+    function renderResults(captions){
+      resultsDiv.innerHTML = '';
+      if(!captions.length){ resultsDiv.innerHTML = '<div class="small" style="color:var(--muted)">Enter a topic and click Generate.</div>'; return; }
+
+      captions.forEach((c, i) => {
+        const wrap = document.createElement('div'); wrap.className = 'caption';
+        const txt = document.createElement('div'); txt.className = 'cap-text'; txt.textContent = c;
+
+        const right = document.createElement('div'); right.style.width = '120px';
+        right.style.display = 'flex'; right.style.flexDirection = 'column'; right.style.alignItems = 'flex-end';
+
+        const copyBtn = document.createElement('button'); copyBtn.textContent = 'Copy'; copyBtn.style.padding = '8px 10px'; copyBtn.style.borderRadius = '8px'; copyBtn.style.fontSize='13px';
+        copyBtn.addEventListener('click', ()=>{navigator.clipboard.writeText(c).then(()=>{copyBtn.textContent='Copied'; setTimeout(()=>copyBtn.textContent='Copy',900)},()=>{alert('Copy failed')})});
+
+        const meta = document.createElement('div'); meta.className='meta'; meta.textContent = `${c.length} chars`;
+
+        right.appendChild(copyBtn);
+        right.appendChild(meta);
+
+        wrap.appendChild(txt);
+        wrap.appendChild(right);
+
+        wrap.addEventListener('click', (e)=>{
+          if(e.target === copyBtn) return;
+          navigator.clipboard.writeText(c);
+          copyBtn.textContent='Copied'; setTimeout(()=>copyBtn.textContent='Copy',900);
+        });
+
+        resultsDiv.appendChild(wrap);
+      });
+    }
+
+    generateBtn.addEventListener('click', ()=>{
+      const topic = topicInput.value;
+      const platform = platformSel.value;
+      const tone = toneSel.value;
+      const constraints = constraintsInput.value || '';
+      const maxlen = maxlenInput.value || '';
+      const caps = generateCaptions(topic, platform, tone, constraints, maxlen);
+      renderResults(caps);
+    });
+
+    clearBtn.addEventListener('click', ()=>{
+      topicInput.value = '';
+      constraintsInput.value = '';
+      maxlenInput.value = '';
+      resultsDiv.innerHTML = '';
+    });
+
+    copyAllBtn.addEventListener('click', ()=>{
+      const nodes = Array.from(resultsDiv.querySelectorAll('.cap-text'));
+      if(nodes.length === 0){ alert('No captions to copy'); return; }
+      const text = nodes.map(n=>n.textContent).join('\n\n');
+      navigator.clipboard.writeText(text).then(()=>alert('All captions copied to clipboard'), ()=>alert('Copy failed'));
+    });
+
+    downloadBtn.addEventListener('click', ()=>{
+      const nodes = Array.from(resultsDiv.querySelectorAll('.cap-text'));
+      if(nodes.length === 0){ alert('No captions to download'); return; }
+      const text = nodes.map(n=>n.textContent).join('\n\n');
+      const blob = new Blob([text], {type: 'text/plain;charset=utf-8'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'captions.txt'; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    });
+
+    topicInput.addEventListener('keydown', (e)=>{ if(e.key === 'Enter'){ e.preventDefault(); generateBtn.click(); } });
+
+    renderResults([]);
+  </script>
+</body>
+</html>
